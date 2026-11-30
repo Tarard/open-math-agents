@@ -4,7 +4,7 @@ import FormalConjectures.ErdosProblems.«593»
 
 namespace OMAErdos593
 
-open Cardinal Set
+open Cardinal Set Erdos593
 
 abbrev I : Type := (Order.succ ℵ₀).ord.ToType
 abbrev H : Type := Σ a : I, ({b : I // b < a} → ℕ)
@@ -14,12 +14,8 @@ def tri (x y z : X) : Set (Sym2 X) := {s(x, y), s(y, z), s(x, z)}
 
 lemma tri_encard {x y z : X} (hxy : x ≠ y) (hyz : y ≠ z) (hxz : x ≠ z) :
     (tri x y z).encard = 3 := by
-  have h12 : (s(x, y) : Sym2 X) ≠ s(y, z) := by simp [hxy, hxz]
-  have h13 : (s(x, y) : Sym2 X) ≠ s(x, z) := by simp [hxz, hyz]
-  have h23 : (s(y, z) : Sym2 X) ≠ s(x, z) := by simp [hxy.symm, hyz]
-  change ({s(x, y), s(y, z), s(x, z)} : Set (Sym2 X)).encard = 3
-  rw [Set.encard_insert_of_notMem (by simp [h12, h13]),
-    Set.encard_insert_of_notMem (by simp [h23]), Set.encard_singleton]
+  rw [tri, encard_insert_of_notMem (by simp [hxy, hxz, hyz]),
+    encard_insert_of_notMem (by simp [hxy.symm, hyz]), encard_singleton]
   norm_num
 
 lemma mem_tri_iff {x y z : X} (hxy : x ≠ y) (hyz : y ≠ z) (hxz : x ≠ z) (p : Sym2 X) :
@@ -55,16 +51,14 @@ lemma hg_linear {E₁ E₂ : Set (Sym2 X)} (h₁ : E₁ ∈ HG.edgeSet) (h₂ : 
     ext w; rw [two_mem hu₁ hv₁ huv, two_mem hu₂ hv₂ huv]
   ext p; rw [mem_tri_iff hxy₁ hyz₁ hxz₁, mem_tri_iff hxy₂ hyz₂ hxz₂, hsup]
 
-lemma not_cp : ¬ Erdos593.commonPair.Appears HG := by
+lemma not_cp : ¬ commonPair.Appears HG := by
   rintro ⟨φ, hinj, hsub⟩
   let A₁ : Finset (Fin 4) := {0, 1, 2}
   let A₂ : Finset (Fin 4) := {0, 1, 3}
-  have m₁ : (A₁ : Set (Fin 4)) ∈ Erdos593.commonPair.edgeSet := by
-    change (A₁ : Set (Fin 4)) ∈ (UniformHypergraph.ofFinset _ _).edgeSet
-    rw [UniformHypergraph.mem_edgeSet_ofFinset]; decide
-  have m₂ : (A₂ : Set (Fin 4)) ∈ Erdos593.commonPair.edgeSet := by
-    change (A₂ : Set (Fin 4)) ∈ (UniformHypergraph.ofFinset _ _).edgeSet
-    rw [UniformHypergraph.mem_edgeSet_ofFinset]; decide
+  have m₁ : (A₁ : Set (Fin 4)) ∈ commonPair.edgeSet := by
+    rw [commonPair, UniformHypergraph.mem_edgeSet_ofFinset]; decide
+  have m₂ : (A₂ : Set (Fin 4)) ∈ commonPair.edgeSet := by
+    rw [commonPair, UniformHypergraph.mem_edgeSet_ofFinset]; decide
   have heq := hg_linear (hsub (Hypergraph.image_mem_edgeSet_image m₁))
     (hsub (Hypergraph.image_mem_edgeSet_image m₂))
     ⟨0, by decide, rfl⟩ ⟨1, by decide, rfl⟩ ⟨0, by decide, rfl⟩ ⟨1, by decide, rfl⟩
@@ -134,14 +128,11 @@ lemma chrom_gt : ℵ₀ < HG.chromaticCardinal := by
   obtain ⟨x, y, z, hxy, hyz, hxz, hc1, hc2⟩ := mono_tri (emb ∘ f)
   obtain ⟨u, hu, v, hv, huv⟩ := hf (tri x y z) ⟨x, y, z, hxy, hyz, hxz, rfl⟩
   have heq : ∀ p ∈ tri x y z, emb (f p) = emb (f s(x, y)) := by
-    intro p hp
-    rcases hp with rfl | rfl | rfl
-    · rfl
-    · exact hc1.symm
-    · exact hc2.symm
+    rintro p (rfl | rfl | rfl) <;> [rfl; exact hc1.symm; exact hc2.symm]
   exact huv (hemb ((heq u hu).trans (heq v hv).symm))
 
 end OMAErdos593
 
+open OMAErdos593 in
 theorem OMA.solution : type_of% @Erdos593.erdos_593.variants.common_pair_not_obligatory :=
-  fun h => OMAErdos593.not_cp (h _ OMAErdos593.HG OMAErdos593.chrom_gt)
+  fun h => not_cp (h _ HG chrom_gt)

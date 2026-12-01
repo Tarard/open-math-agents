@@ -30,47 +30,28 @@ lemma oddCycleRamseySetNonempty (n : ℕ) :
     let e := (Finset.equivFinOfCardEq hcard).symm
     let f : Fin n → Fin N := fun x => (e x).val
     have hf : Function.Injective f := Subtype.val_injective.comp e.injective
-    refine ⟨⟨⟨f, ?_⟩, hf⟩⟩
-    intro a b hab
-    exact h (f a) (e a).property (f b) (e b).property (hf.ne hab.ne)
+    exact ⟨⟨⟨f, fun {a b} hab => h (f a) (e a).2 (f b) (e b).2 (hf.ne hab.ne)⟩, hf⟩⟩
   have adjacency_exists (a b : Fin N) (hab : a ≠ b) : ∃ i, (c i).Adj a b := by
     apply iSup_adj.mp
     rw [← hc.1]
     exact (top_adj a b).mpr hab
-  have pair_subset (S : Finset (Fin N)) {a b : Fin N} (ha : a ∈ S) (hb : b ∈ S) :
-      {a, b} ⊆ S := by
-    simpa [Finset.insert_subset_iff] using And.intro ha hb
-
+  have key (i : Fin 3) (U : Finset (Fin N)) (v : Bool)
+      (hU : ∀ s ⊆ U, s.card = 2 → test i s = v) {a b : Fin N} (ha : a ∈ U) (hb : b ∈ U)
+      (hab : a ≠ b) : (c i).Adj a b ↔ v = true := by
+    rw [← test_pair i a b hab,
+      hU _ (Finset.insert_subset ha (Finset.singleton_subset_iff.mpr hb)) (Finset.card_pair hab)]
   rcases Combinatorics.Diagonal.hasRamseyProperty_choose M n (test 0) Finset.univ
       (by simp [N]) with ⟨S, _, hS, hSmono⟩ | ⟨S, _, hS, hSmono⟩
   · rcases Combinatorics.Diagonal.hasRamseyProperty_choose n n (test 1) S
         (by rw [hS]) with ⟨T, hTS, hT, hTmono⟩ | ⟨T, _, hT, hTmono⟩
-    · refine ⟨2, copy_of_clique T hT 2 ?_⟩
-      intro a ha b hb hab
-      have hpair := Finset.card_pair_eq_two_iff.mpr hab
-      have hzero : ¬ (c 0).Adj a b := by
-        intro h
-        have ht := (test_pair 0 a b hab).mpr h
-        rw [hSmono _ (pair_subset S (hTS ha) (hTS hb)) hpair] at ht
-        contradiction
-      have hone : ¬ (c 1).Adj a b := by
-        intro h
-        have ht := (test_pair 1 a b hab).mpr h
-        rw [hTmono _ (pair_subset T ha hb) hpair] at ht
-        contradiction
+    · refine ⟨2, copy_of_clique T hT 2 fun a ha b hb hab => ?_⟩
       obtain ⟨i, hi⟩ := adjacency_exists a b hab
       fin_cases i
-      · exact (hzero hi).elim
-      · exact (hone hi).elim
+      · simpa using (key 0 S _ hSmono (hTS ha) (hTS hb) hab).mp hi
+      · simpa using (key 1 T _ hTmono ha hb hab).mp hi
       · exact hi
-    · refine ⟨1, copy_of_clique T hT 1 ?_⟩
-      intro a ha b hb hab
-      exact (test_pair 1 a b hab).mp
-        (hTmono _ (pair_subset T ha hb) (Finset.card_pair_eq_two_iff.mpr hab))
-  · refine ⟨0, copy_of_clique S hS 0 ?_⟩
-    intro a ha b hb hab
-    exact (test_pair 0 a b hab).mp
-      (hSmono _ (pair_subset S ha hb) (Finset.card_pair_eq_two_iff.mpr hab))
+    · exact ⟨1, copy_of_clique T hT 1 fun a ha b hb hab => (key 1 T _ hTmono ha hb hab).mpr rfl⟩
+  · exact ⟨0, copy_of_clique S hS 0 fun a ha b hb hab => (key 0 S _ hSmono ha hb hab).mpr rfl⟩
 
 lemma oddCycleBadColoring (n N : ℕ) (hn : 3 ≤ n) (hodd : Odd n)
     (hN : N ≤ 4 * (n - 1)) :
@@ -93,11 +74,7 @@ lemma oddCycleBadColoring (n N : ℕ) (hn : 3 ≤ n) (hodd : Odd n)
   refine ⟨c, ⟨?_, ?_⟩, ?_⟩
   · ext x y
     rw [top_adj, iSup_adj]
-    constructor
-    · intro h
-      exact ⟨color x y, h, rfl⟩
-    · rintro ⟨i, hi⟩
-      exact hi.1
+    exact ⟨fun h => ⟨color x y, h, rfl⟩, fun ⟨_, hi⟩ => hi.1⟩
   · intro i j hij
     apply disjoint_iff_inf_le.mpr
     intro x y h
@@ -143,13 +120,9 @@ end OMA
 
 theorem OMA.solution : type_of% @Erdos556.erdos_556.variants.odd_lower_bound := by
   intro n hn hodd
-  let S : Set ℕ := {N : ℕ | ∀ c : Fin 3 → SimpleGraph (Fin N),
-    (⊤ : SimpleGraph (Fin N)).IsEdgeColouring c →
-      ∃ i, (cycleGraph n).IsContained (c i)}
-  change 4 * n - 3 ≤ sInf S
-  have hS : sInf S ∈ S := Nat.sInf_mem (OMA.oddCycleRamseySetNonempty n)
+  unfold multicolourRamsey
+  refine le_csInf (OMA.oddCycleRamseySetNonempty n) fun N hN => ?_
   by_contra h
-  have hN : sInf S ≤ 4 * (n - 1) := by omega
-  obtain ⟨c, hc, hno⟩ := OMA.oddCycleBadColoring n (sInf S) hn hodd hN
-  obtain ⟨i, hi⟩ := hS c hc
+  obtain ⟨c, hc, hno⟩ := OMA.oddCycleBadColoring n N hn hodd (by omega)
+  obtain ⟨i, hi⟩ := hN c hc
   exact hno i hi
